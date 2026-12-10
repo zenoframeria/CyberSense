@@ -225,7 +225,7 @@ if __name__ == "__main__":
         # scam from real dataset
         ("เนื่องจากคุณมีคุณสมบัติดีเยี่ยมihappyloanได้มอบเงินสำรองสูงสุด฿50000 กดเพื่อถอน https://h5.ihappyloan.com/cashindex", "ihappyloan"),
         ("🍒 เว็บใหญ่ ใจถึง พึ่งได้ ไม่แตกยินดีคืนเงิน https://rls.my/xa1", "0898765432"),
-        ("ประกันรถ XXX 6448 เหลือ 30 วัน! หมดเขต 28/05/2569 กดต่อผ่านแอปเลย https://tidlor.info/3OlfbWv", "tidlor"),
+        ("ประกันรถ [PLATE] เหลือ 30 วัน! หมดเขต 28/05/2569 กดต่อผ่านแอปเลย https://tidlor.info/[CODE]", "tidlor"),
         ("🔥🔥ด่วน! ย้ายมาเวป USA เเตกง่าย คลิก cutt.ly/9xbb", "0812345678"),
         ("พัสดุของท่านถูกตีกลับ ติดต่อพนักงานขนส่ง faepass.cc", "unknown"),
         # legit from real dataset
