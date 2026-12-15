@@ -4,4 +4,9 @@ venv/
 __pycache__/
 *.pyc
 02_ai/cybersense_model_old/
+02_ai/cybersense_model_v2/
+02_ai/model_output_v2/
 .DS_Store
+
+# private raw data (unmasked real SMS) - never commit
+02_ai/Thai_sms_real*.csv

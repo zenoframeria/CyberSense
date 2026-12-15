@@ -14,7 +14,6 @@ from transformers import (
     Trainer
 )
 import torch
-from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
@@ -29,9 +28,11 @@ logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 BASE_DIR = os.path.dirname(__file__)
 DATASET_PATH = os.path.join(BASE_DIR, "Thai_sms_dataset_final_700_(last_version-CSV).csv")
-OUTPUT_DIR = os.path.join(BASE_DIR, "model_output")
-MODEL_DIR = os.path.join(BASE_DIR, "cybersense_model")
-RESULTS_PATH = os.path.join(BASE_DIR, "results", "metrics.json")
+OUTPUT_DIR = os.path.join(BASE_DIR, "model_output_v2")
+# v2 = trained on the fixed split (see make_split.py). Version 1 used a random split;
+# its model (cybersense_model/) and scores (results/metrics.json) are kept unchanged.
+MODEL_DIR = os.path.join(BASE_DIR, "cybersense_model_v2")
+RESULTS_PATH = os.path.join(BASE_DIR, "results_v2", "metrics.json")
 
 MODEL_NAME = "airesearch/wangchanberta-base-att-spm-uncased"
 SEED = 42
@@ -48,21 +49,16 @@ logging.info("Tokenizer loaded!")
 model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=2)
 logging.info("Model loaded!")
 
-# 70% train / 15% validation (เลือก best model) / 15% test (วัดผลจริง ไม่เคยเห็นตอนเทรน)
-train_texts, temp_texts, train_labels, temp_labels = train_test_split(
-    df["input_text"].tolist(),
-    df["Label"].tolist(),
-    test_size=0.3,
-    stratify=df["Label"],
-    random_state=SEED
-)
-val_texts, test_texts, val_labels, test_labels = train_test_split(
-    temp_texts,
-    temp_labels,
-    test_size=0.5,
-    stratify=temp_labels,
-    random_state=SEED
-)
+# Fixed split from the dataset: validation picks the best model, test gives the final score.
+# Test = real messages only. Rows marked "skip" are near-copies of test/validation and are not used.
+def load_split(name):
+    part = df[df["split"] == name]
+    return part["input_text"].tolist(), part["Label"].tolist()
+
+
+train_texts, train_labels = load_split("train")
+val_texts, val_labels = load_split("validation")
+test_texts, test_labels = load_split("test")
 logging.info("Train: %d | Val: %d | Test: %d", len(train_texts), len(val_texts), len(test_texts))
 
 train_encodings = tokenizer(train_texts, truncation=True, padding=True, max_length=128)
