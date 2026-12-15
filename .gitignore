@@ -10,3 +10,6 @@ __pycache__/
 
 # private raw data (unmasked real SMS) - never commit
 02_ai/Thai_sms_real*.csv
+
+# personal planning notes
+ROADMAP.md

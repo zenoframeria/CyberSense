@@ -1,0 +1,48 @@
+{
+  "test_size": 105,
+  "sender_only": {
+    "metrics": {
+      "accuracy": 0.6667,
+      "precision": 0.6596,
+      "recall": 0.62,
+      "f1": 0.6392,
+      "f2": 0.6275
+    },
+    "confusion_matrix": {
+      "tn": 39,
+      "fp": 16,
+      "fn": 19,
+      "tp": 31
+    }
+  },
+  "text_only": {
+    "metrics": {
+      "accuracy": 0.9619,
+      "precision": 0.9423,
+      "recall": 0.98,
+      "f1": 0.9608,
+      "f2": 0.9722
+    },
+    "confusion_matrix": {
+      "tn": 52,
+      "fp": 3,
+      "fn": 1,
+      "tp": 49
+    }
+  },
+  "sender_and_text": {
+    "metrics": {
+      "accuracy": 0.9714,
+      "precision": 0.9608,
+      "recall": 0.98,
+      "f1": 0.9703,
+      "f2": 0.9761
+    },
+    "confusion_matrix": {
+      "tn": 53,
+      "fp": 2,
+      "fn": 1,
+      "tp": 49
+    }
+  }
+}
