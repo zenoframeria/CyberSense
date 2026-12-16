@@ -9,10 +9,10 @@
 
 > [!NOTE]
 > **Project scope — a hackathon prototype, not a production system.**
-> The core features work end to end: SMS analysis, URL scanning, and explanations in a web UI running locally. The SMS model has only been tested on 105 real messages, the voice-call screen is a scripted demo, the rules are hand-written heuristics, and there is no public deployment. See [Limitations](#limitations--future-work).
+> The core features work end to end: SMS analysis, URL scanning, and explanations in a web UI running locally. The SMS model has only been tested on 105 real messages, the rules are hand-written heuristics, and there is no public deployment. See [Limitations](#limitations--future-work).
 >
 > **ขอบเขตงาน — เป็นต้นแบบจาก Hackathon ไม่ใช่ระบบที่พร้อมใช้งานจริง**
-> ฟีเจอร์หลักทำงานได้ครบตั้งแต่ต้นจนจบ ทั้งวิเคราะห์ SMS สแกนลิงก์ และอธิบายผลผ่านหน้าเว็บที่รันบนเครื่อง แต่โมเดล SMS ทดสอบกับข้อความจริงเพียง 105 ข้อความ หน้าตรวจสายโทรศัพท์เป็นเพียงตัวอย่างจำลอง กฎต่าง ๆ เขียนขึ้นเองแบบ heuristic และยังไม่ได้เปิดให้ใช้งานสาธารณะ ดู[ข้อจำกัด](#ข้อจำกัดและแผนพัฒนาต่อ)
+> ฟีเจอร์หลักทำงานได้ครบตั้งแต่ต้นจนจบ ทั้งวิเคราะห์ SMS สแกนลิงก์ และอธิบายผลผ่านหน้าเว็บที่รันบนเครื่อง แต่โมเดล SMS ทดสอบกับข้อความจริงเพียง 105 ข้อความ กฎต่าง ๆ เขียนขึ้นเองแบบ heuristic และยังไม่ได้เปิดให้ใช้งานสาธารณะ ดู[ข้อจำกัด](#ข้อจำกัดและแผนพัฒนาต่อ)
 
 ---
 
@@ -123,7 +123,7 @@ Cybersense/
 ├── main.py              # FastAPI server
 ├── url_scanner.py       # URL risk scoring
 ├── 01_frontend/
-│   ├── index.html       # Mobile-style web UI
+│   ├── index.html       # Web UI (computer and phone)
 │   ├── style.css
 │   └── app.js
 ├── 02_ai/
@@ -147,7 +147,6 @@ Cybersense/
 - **Small, easy dataset** — most of the 700 messages are AI-generated, and a simple model scores the same; collect more real and harder messages, such as normal messages from phone numbers
 - **Confident mistakes** — the model gave 2 legitimate promotions a scam score of 98 or more; when a message is unclear, the app should say so and tell users to check the official app or website
 - **SMS and URL checks are separate** — a link inside an SMS is not checked against official domains yet
-- **Voice-call screen is a demo** — it plays scripted examples and does not analyze real calls
 - **Rules need maintenance** — keyword lists and brand lists must be updated as scammers change tactics
 - **URL checks are heuristic** — integrate real threat-intelligence sources (e.g. Google Safe Browsing) instead of a small built-in blacklist
 - **Thai only** — messages in English or mixed languages are not the focus
@@ -227,7 +226,6 @@ WangchanBERTa จับข้อความหลอกลวงได้ 49 �
 - **ชุดข้อมูลเล็กและง่ายเกินไป** — ส่วนใหญ่ของ 700 ข้อความสร้างด้วย AI และโมเดลพื้นฐานก็ได้คะแนนเท่ากัน ควรเก็บข้อความจริงที่ยากขึ้น เช่น ข้อความปกติจากเบอร์โทรศัพท์
 - **โมเดลผิดทั้งที่มั่นใจ** — โมเดลให้คะแนนหลอกลวงตั้งแต่ 98 ขึ้นไปกับข้อความโปรโมชันจริง 2 ข้อความ หากข้อความไม่ชัดเจน แอปควรบอกว่าไม่แน่ใจ และแนะนำให้ตรวจสอบผ่านแอปหรือเว็บไซต์ทางการ
 - **การตรวจ SMS และลิงก์ยังแยกกัน** — ลิงก์ที่อยู่ใน SMS ยังไม่ถูกตรวจเทียบกับโดเมนทางการ
-- **หน้าตรวจสายโทรศัพท์เป็นเพียงตัวอย่าง** — แสดงบทสนทนาที่เขียนไว้ล่วงหน้า ยังวิเคราะห์สายจริงไม่ได้
 - **กฎต้องอัปเดตตลอด** — รายการคำและชื่อแบรนด์ต้องปรับตามกลยุทธ์ใหม่ ๆ ของมิจฉาชีพ
 - **การตรวจลิงก์ยังเป็น heuristic** — ควรเชื่อมกับแหล่งข้อมูลภัยคุกคามจริง (เช่น Google Safe Browsing) แทนรายชื่อเว็บอันตรายขนาดเล็กที่มีในระบบ
 - **รองรับภาษาไทยเป็นหลัก** — ข้อความภาษาอังกฤษหรือหลายภาษาปนกันยังไม่ใช่จุดเน้น
