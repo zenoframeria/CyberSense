@@ -2,6 +2,12 @@ import threading
 import logging
 import os
 
+# On Vercel only /tmp can be written to (Vercel sets VERCEL=1). Point all Hugging Face
+# caches there, including the separate "xet" download cache. Must run before huggingface_hub is imported.
+if os.environ.get("VERCEL"):
+    os.environ.setdefault("HF_HOME", "/tmp/hf_home")
+    os.environ.setdefault("HF_XET_CACHE", "/tmp/hf_home/xet")
+
 import numpy as np
 import onnxruntime as ort
 from tokenizers import Tokenizer
@@ -41,11 +47,9 @@ def _model_files():
         return local_model, local_tokenizer
 
     from huggingface_hub import hf_hub_download
-    # On Vercel only /tmp can be written to (Vercel sets VERCEL=1)
-    cache_dir = "/tmp/hf_cache" if os.environ.get("VERCEL") else None
     logging.info("No local model, downloading from %s...", HF_MODEL_REPO)
-    model_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{MODEL_FILE}", cache_dir=cache_dir)
-    tokenizer_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{TOKENIZER_FILE}", cache_dir=cache_dir)
+    model_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{MODEL_FILE}")
+    tokenizer_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{TOKENIZER_FILE}")
     return model_path, tokenizer_path
 
 
@@ -80,7 +84,7 @@ def predict(text, sender=""):
         "input_ids": np.array([ids], dtype=np.int64),
         "attention_mask": np.ones((1, len(ids)), dtype=np.int64),
     }
-    logits = _session.run(["logits"], feeds)[0][0]
+    logits = np.asarray(_session.run(["logits"], feeds)[0])[0]
 
     # softmax → chance that the message is a scam
     e = np.exp(logits - logits.max())
