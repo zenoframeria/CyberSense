@@ -51,13 +51,18 @@ async function check() {
   try {
     const r = await fetch(isLink ? '/analyze/url' : '/analyze/sms', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(isLink ? { url: text } : { text, sender }) });
+    // 429 = too many checks in a short time (rate limit). Check it before reading the body, which may not be JSON.
+    if (r.status === 429) throw new Error('busy');
     const data = await r.json();
     if (!r.ok || data.error) throw new Error('server');
     const level = LEVEL[isLink ? data.type : data.label] || 'warn';
     show({ text, sender, isLink, data, level });
   } catch (e) {
-    $('result').replaceChildren(el('div', { className: 'empty' }, el('h2', {}, 'ตรวจไม่สำเร็จ'),
-      el('p', {}, 'เช็กว่าเปิดเซิร์ฟเวอร์อยู่ แล้วกดตรวจอีกครั้ง ข้อความของคุณยังอยู่ในช่อง')));
+    const busy = e.message === 'busy';
+    $('result').replaceChildren(el('div', { className: 'empty' },
+      el('h2', {}, busy ? 'ตรวจบ่อยเกินไป' : 'ตรวจไม่สำเร็จ'),
+      el('p', {}, (busy ? 'กรุณารอประมาณ 1 นาที แล้วลองใหม่' : 'ระบบขัดข้องชั่วคราว ลองกดตรวจอีกครั้ง')
+        + ' ข้อความของคุณยังอยู่ในช่อง')));
   }
   $('go').disabled = false; $('go').textContent = 'ตรวจข้อความ';
   revealResult();
