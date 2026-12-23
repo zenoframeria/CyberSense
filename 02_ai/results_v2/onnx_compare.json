@@ -1,0 +1,104 @@
+{
+  "test_size": 105,
+  "tokenizer_mismatches": 0,
+  "models": {
+    "v2_pytorch": {
+      "accuracy": 0.9714,
+      "precision": 0.9608,
+      "recall": 0.98,
+      "f1": 0.9703,
+      "f2": 0.9761,
+      "confusion_matrix": {
+        "tn": 53,
+        "fp": 2,
+        "fn": 1,
+        "tp": 49
+      },
+      "correct": 102,
+      "wrong_rows": [
+        25,
+        68,
+        463
+      ],
+      "ms_per_message": 71.6
+    },
+    "onnx_fp32": {
+      "accuracy": 0.9714,
+      "precision": 0.9608,
+      "recall": 0.98,
+      "f1": 0.9703,
+      "f2": 0.9761,
+      "confusion_matrix": {
+        "tn": 53,
+        "fp": 2,
+        "fn": 1,
+        "tp": 49
+      },
+      "correct": 102,
+      "wrong_rows": [
+        25,
+        68,
+        463
+      ],
+      "ms_per_message": 36.9,
+      "big_score_changes": [],
+      "app_label_changes": 0,
+      "score_diff_vs_v2": {
+        "max": 0.0,
+        "mean": 0.0,
+        "messages_over_5_points": 0
+      },
+      "verdict_changes_vs_v2": 0
+    },
+    "onnx_int8": {
+      "accuracy": 0.9714,
+      "precision": 0.9608,
+      "recall": 0.98,
+      "f1": 0.9703,
+      "f2": 0.9761,
+      "confusion_matrix": {
+        "tn": 53,
+        "fp": 2,
+        "fn": 1,
+        "tp": 49
+      },
+      "correct": 102,
+      "wrong_rows": [
+        25,
+        68,
+        463
+      ],
+      "ms_per_message": 17.1,
+      "big_score_changes": [
+        {
+          "row": 25,
+          "v2_score": 98,
+          "new_score": 76,
+          "v2_label": "SCAM",
+          "new_label": "SUSPICIOUS"
+        },
+        {
+          "row": 435,
+          "v2_score": 99,
+          "new_score": 94,
+          "v2_label": "SCAM",
+          "new_label": "SCAM"
+        },
+        {
+          "row": 471,
+          "v2_score": 75,
+          "new_score": 63,
+          "v2_label": "SUSPICIOUS",
+          "new_label": "SUSPICIOUS"
+        }
+      ],
+      "app_label_changes": 1,
+      "score_diff_vs_v2": {
+        "max": 22.16,
+        "mean": 0.62,
+        "messages_over_5_points": 3
+      },
+      "verdict_changes_vs_v2": 0
+    }
+  }
+}

@@ -6,6 +6,7 @@ __pycache__/
 02_ai/cybersense_model_old/
 02_ai/cybersense_model_v2/
 02_ai/model_output_v2/
+02_ai/cybersense_model_onnx/
 .DS_Store
 
 # private raw data (unmasked real SMS) - never commit

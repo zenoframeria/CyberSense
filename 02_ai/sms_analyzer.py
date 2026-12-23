@@ -1,14 +1,23 @@
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
-import torch
 import threading
 import logging
 import os
+
+import numpy as np
+import onnxruntime as ort
+from tokenizers import Tokenizer
+
 from xai import detect_signals, highlight_text
 
-LOCAL_MODEL_PATH = os.path.join(os.path.dirname(__file__), "cybersense_model_v2")
-# ไม่มีโมเดลในเครื่อง (เช่น clone จาก GitHub หรือรันบน Hugging Face Spaces) → โหลดจาก Hugging Face Hub
+# The server runs the small INT8 ONNX copy of the v2 model (made by export_onnx.py).
+# It gives the same 102/105 test result as the PyTorch model (see results_v2/onnx_compare.json)
+# and needs no PyTorch, so the server stays small. Training still uses PyTorch (train.py).
+LOCAL_MODEL_DIR = os.path.join(os.path.dirname(__file__), "cybersense_model_onnx")
+MODEL_FILE = "model_int8.onnx"
+TOKENIZER_FILE = "tokenizer.json"
+# No local model (e.g. cloned from GitHub or running on a server) → download from Hugging Face Hub
 HF_MODEL_REPO = os.environ.get("CYBERSENSE_MODEL_REPO", "FRAMERIA/cybersense-wangchanberta")
-MODEL_PATH = LOCAL_MODEL_PATH if os.path.isdir(LOCAL_MODEL_PATH) else HF_MODEL_REPO
+HF_ONNX_FOLDER = "onnx"
+MAX_LENGTH = 128
 
 # Risk score thresholds
 RISK_THRESHOLD_SCAM = 80
@@ -21,19 +30,35 @@ RISK_SCORE_UNKNOWN_SAFE = 15
 RISK_SCORE_UNKNOWN_MIN = 45
 
 _tokenizer = None
-_model = None
+_session = None
 _model_lock = threading.Lock()
 
 
+def _model_files():
+    local_model = os.path.join(LOCAL_MODEL_DIR, MODEL_FILE)
+    local_tokenizer = os.path.join(LOCAL_MODEL_DIR, TOKENIZER_FILE)
+    if os.path.isfile(local_model) and os.path.isfile(local_tokenizer):
+        return local_model, local_tokenizer
+
+    from huggingface_hub import hf_hub_download
+    logging.info("No local model, downloading from %s...", HF_MODEL_REPO)
+    model_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{MODEL_FILE}")
+    tokenizer_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{TOKENIZER_FILE}")
+    return model_path, tokenizer_path
+
+
 def _load_model():
-    global _tokenizer, _model
+    global _tokenizer, _session
     if _tokenizer is None:
         with _model_lock:
             if _tokenizer is None:  # double-checked: re-verify inside lock
                 logging.info("Loading model...")
-                _tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
-                _model = AutoModelForSequenceClassification.from_pretrained(MODEL_PATH)
-                _model.eval()
+                model_path, tokenizer_path = _model_files()
+                tokenizer = Tokenizer.from_file(tokenizer_path)
+                tokenizer.enable_truncation(MAX_LENGTH)
+                tokenizer.no_padding()
+                _session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+                _tokenizer = tokenizer  # set last: other threads only skip the lock once both are ready
                 logging.info("Model ready!")
 
 
@@ -47,13 +72,17 @@ def predict(text, sender=""):
 
     input_text = f"Sender: {current_sender} | {text}"
 
-    assert _tokenizer is not None and _model is not None
-    inputs = _tokenizer(input_text, return_tensors="pt", truncation=True, padding=True, max_length=128)
-    with torch.no_grad():
-        outputs = _model(**inputs)
+    assert _tokenizer is not None and _session is not None
+    ids = _tokenizer.encode(input_text).ids
+    feeds = {
+        "input_ids": np.array([ids], dtype=np.int64),
+        "attention_mask": np.ones((1, len(ids)), dtype=np.int64),
+    }
+    logits = _session.run(["logits"], feeds)[0][0]
 
-    probs = torch.softmax(outputs.logits, dim=1)
-    return int(probs[0][1].item() * 100)
+    # softmax → chance that the message is a scam
+    e = np.exp(logits - logits.max())
+    return int(e[1] / e.sum() * 100)
 
 
 # High-risk keywords สำหรับเลเยอร์ Rule-based (ดักหน้าโมเดล)

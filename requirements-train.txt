@@ -1,0 +1,12 @@
+# Everything in requirements.txt, plus the tools for training (train.py),
+# the baseline (baseline.py) and the ONNX export and check (export_onnx.py, compare_onnx.py).
+-r requirements.txt
+torch==2.12.0
+transformers==5.9.0
+accelerate==1.13.0
+sentencepiece==0.2.1
+safetensors==0.7.0
+pandas==3.0.3
+scikit-learn==1.8.0
+onnx==1.24.0
+onnxscript==0.7.2

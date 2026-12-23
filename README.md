@@ -44,7 +44,7 @@ flowchart TD
 
 **Layer 1 — Rule-based safety net.** Scam messages from unknown senders that contain a link or ask for money are flagged immediately, without relying on the model. These cases are often unlike anything in the training data, so the app uses a fixed rule instead of a model guess. Whether this works better than the model alone has not been measured yet.
 
-**Layer 2 — Deep learning model.** [WangchanBERTa](https://huggingface.co/airesearch/wangchanberta-base-att-spm-uncased), a Thai language model, fine-tuned with PyTorch and Hugging Face Transformers on Thai SMS messages (see [Dataset](#dataset)). The best checkpoint is chosen by **F2-score**, which weighs recall twice as much as precision — because letting a scam through is worse than a false alarm.
+**Layer 2 — Deep learning model.** [WangchanBERTa](https://huggingface.co/airesearch/wangchanberta-base-att-spm-uncased), a Thai language model, fine-tuned with PyTorch and Hugging Face Transformers on Thai SMS messages (see [Dataset](#dataset)). The best checkpoint is chosen by **F2-score**, which weighs recall twice as much as precision — because letting a scam through is worse than a false alarm. The app runs a smaller copy of this model: converted to ONNX and quantized to INT8 (401 MB → 101 MB), so the server does not need PyTorch.
 
 **XAI — Explanations.** A rule-based module detects scam signals and highlights the matching words, to help users learn to recognize scams themselves. It runs separately from the model, so it shows common warning signs, not the model's own reasons.
 
@@ -73,6 +73,8 @@ The test set is **105 real messages** (50 scam / 55 legitimate) that were not us
 
 WangchanBERTa caught 49 of 50 scams and gave 2 false alarms on 55 legitimate messages. These scores are for the model alone, without the rule layer, and count a score of 50 or more as a scam. Full numbers: [`metrics.json`](02_ai/results_v2/metrics.json) and [`baseline_metrics.json`](02_ai/results_v2/baseline_metrics.json).
 
+The smaller INT8 copy used by the app gets the same result on this test (102 of 105, the same 3 mistakes). Most scores stay the same, but a few move by up to 22 points, so one message gets a different app verdict (SUSPICIOUS instead of SCAM). See [`onnx_compare.json`](02_ai/results_v2/onnx_compare.json).
+
 **What these numbers mean.** The simple baseline ties with WangchanBERTa, and both make the same 3 mistakes. So this test does **not** show that the larger model is better. Most scams in it use obvious words, and a harder test is needed. With only 105 messages from a few phones, the score on other people's messages could be lower.
 
 **Why the score is no longer 100%.** The first version scored 100% on a random 70/15/15 split ([old results](02_ai/results/metrics.json)). But AI-generated messages could be very similar to real messages on the other side of the split, so that test may have been too easy. I rebuilt the test with real messages only and trained again. The two scores come from different tests, so they should not be compared directly.
@@ -81,7 +83,7 @@ WangchanBERTa caught 49 of 50 scams and gave 2 false alarms on 55 legitimate mes
 
 | Part | Technology |
 |---|---|
-| AI model | WangchanBERTa, PyTorch, Hugging Face Transformers — published at [FRAMERIA/cybersense-wangchanberta](https://huggingface.co/FRAMERIA/cybersense-wangchanberta) |
+| AI model | WangchanBERTa, trained with PyTorch and Hugging Face Transformers, run with ONNX Runtime — published at [FRAMERIA/cybersense-wangchanberta](https://huggingface.co/FRAMERIA/cybersense-wangchanberta) |
 | Backend | FastAPI (Python) |
 | Frontend | HTML, CSS, JavaScript |
 | URL checks | python-whois, rule-based scoring |
@@ -99,12 +101,23 @@ pip install -r requirements.txt
 uvicorn main:app
 ```
 
-The fine-tuned model is downloaded automatically from [Hugging Face Hub](https://huggingface.co/FRAMERIA/cybersense-wangchanberta) on the first request. To train it yourself instead (about 10 minutes on CPU), run `python 02_ai/train.py` — the local model in `02_ai/cybersense_model_v2/` is used when it exists.
+The model (INT8 ONNX, about 100 MB) is downloaded automatically from [Hugging Face Hub](https://huggingface.co/FRAMERIA/cybersense-wangchanberta) on the first request.
+
+To train the model yourself instead (about 10 minutes on CPU), install the training tools and run:
+
+```bash
+pip install -r requirements-train.txt
+python 02_ai/train.py                 # fine-tune → 02_ai/cybersense_model_v2/
+python 02_ai/export_onnx.py           # make the ONNX + INT8 copy → 02_ai/cybersense_model_onnx/
+python 02_ai/compare_onnx.py          # check the copy against the original on the test set
+```
+
+The app uses the local model in `02_ai/cybersense_model_onnx/` when it exists.
 
 Other commands:
 
 ```bash
-python 02_ai/baseline.py              # simple TF-IDF model, for comparison
+python 02_ai/baseline.py              # simple TF-IDF model, for comparison (needs requirements-train.txt)
 python -m unittest discover tests     # URL scanner tests
 ```
 
@@ -131,7 +144,9 @@ Cybersense/
 │   ├── make_split.py    # Labels each message's source and fixes the train/test split
 │   ├── train.py         # Fine-tuning + evaluation
 │   ├── baseline.py      # Simple model to compare with
-│   ├── sms_analyzer.py  # Rule-based layer + model inference
+│   ├── export_onnx.py   # Makes the smaller ONNX + INT8 copy used by the app
+│   ├── compare_onnx.py  # Checks that copy against the original
+│   ├── sms_analyzer.py  # Rule-based layer + model inference (ONNX Runtime)
 │   ├── xai.py           # Signal detection & word highlighting
 │   ├── results/         # First version's results (old random split)
 │   └── results_v2/      # Current results
@@ -171,7 +186,7 @@ SMS หลอกลวงเป็นภัยไซเบอร์ที่พ�
 
 **ชั้นที่ 1 — Rule-based ด่านป้องกัน** ข้อความจากผู้ส่งที่ไม่รู้จักและมีลิงก์หรือขอเงิน จะถูกตัดสินทันทีโดยไม่ผ่านโมเดล เพราะข้อความลักษณะนี้มักไม่เหมือนข้อมูลที่โมเดลเคยเรียน จึงใช้กฎที่แน่นอนแทนการให้โมเดลเดา แต่ยังไม่ได้วัดผลว่าดีกว่าการใช้โมเดลอย่างเดียวหรือไม่
 
-**ชั้นที่ 2 — Deep Learning** ใช้ [WangchanBERTa](https://huggingface.co/airesearch/wangchanberta-base-att-spm-uncased) ซึ่งเป็นโมเดลภาษาไทย มา fine-tune ด้วย PyTorch และ Hugging Face Transformers บนข้อความ SMS ภาษาไทย (ดู[ชุดข้อมูล](#ชุดข้อมูล)) และเลือกโมเดลที่ดีที่สุดด้วย **F2-score** ซึ่งให้น้ำหนักกับ recall มากกว่า precision 2 เท่า เพราะการปล่อยข้อความหลอกลวงหลุดไปอันตรายกว่าการเตือนผิด
+**ชั้นที่ 2 — Deep Learning** ใช้ [WangchanBERTa](https://huggingface.co/airesearch/wangchanberta-base-att-spm-uncased) ซึ่งเป็นโมเดลภาษาไทย มา fine-tune ด้วย PyTorch และ Hugging Face Transformers บนข้อความ SMS ภาษาไทย (ดู[ชุดข้อมูล](#ชุดข้อมูล)) และเลือกโมเดลที่ดีที่สุดด้วย **F2-score** ซึ่งให้น้ำหนักกับ recall มากกว่า precision 2 เท่า เพราะการปล่อยข้อความหลอกลวงหลุดไปอันตรายกว่าการเตือนผิด ตัวแอปใช้โมเดลนี้ในเวอร์ชันที่เล็กลง โดยแปลงเป็น ONNX และ quantize เป็น INT8 (401 MB → 101 MB) เซิร์ฟเวอร์จึงไม่ต้องใช้ PyTorch
 
 **XAI — อธิบายผล** โมดูล rule-based ตรวจหาสัญญาณหลอกลวงและไฮไลต์คำในข้อความ เพื่อช่วยให้ผู้ใช้เรียนรู้ที่จะสังเกตข้อความหลอกลวงได้เอง ส่วนนี้ทำงานแยกจากโมเดล จึงแสดงสัญญาณเตือนที่พบบ่อย ไม่ใช่เหตุผลที่โมเดลใช้ตัดสินจริง
 
@@ -200,6 +215,8 @@ SMS หลอกลวงเป็นภัยไซเบอร์ที่พ�
 
 WangchanBERTa จับข้อความหลอกลวงได้ 49 จาก 50 ข้อความ และเตือนผิด 2 จากข้อความปกติ 55 ข้อความ คะแนนนี้เป็นของโมเดลอย่างเดียว ไม่รวมกฎในชั้นที่ 1 และนับคะแนนตั้งแต่ 50 ขึ้นไปว่าหลอกลวง ดูตัวเลขทั้งหมดได้ที่ [`metrics.json`](02_ai/results_v2/metrics.json) และ [`baseline_metrics.json`](02_ai/results_v2/baseline_metrics.json)
 
+โมเดล INT8 ที่แอปใช้ได้ผลเท่าเดิมในชุดทดสอบนี้ (ถูก 102 จาก 105 และผิด 3 ข้อความเดิม) คะแนนส่วนใหญ่เท่าเดิม แต่บางข้อความคะแนนเปลี่ยนได้ถึง 22 คะแนน ทำให้มี 1 ข้อความที่แอปตัดสินต่างไป (SUSPICIOUS แทน SCAM) ดูที่ [`onnx_compare.json`](02_ai/results_v2/onnx_compare.json)
+
 **ตัวเลขนี้บอกอะไร** โมเดลพื้นฐานได้คะแนนเท่ากับ WangchanBERTa และผิด 3 ข้อความเดียวกัน ผลนี้จึง**ไม่ได้**แสดงว่าโมเดลใหญ่ดีกว่า ข้อความหลอกลวงส่วนใหญ่ในชุดทดสอบใช้คำที่สังเกตได้ง่าย จึงต้องมีชุดทดสอบที่ยากขึ้น นอกจากนี้ชุดทดสอบมีเพียง 105 ข้อความจากโทรศัพท์ไม่กี่เครื่อง คะแนนกับข้อความของคนอื่นจึงอาจต่ำกว่านี้
 
 **ทำไมคะแนนไม่ใช่ 100% แล้ว** เวอร์ชันแรกได้ 100% จากการสุ่มแบ่งข้อมูลแบบ 70/15/15 ([ผลเดิม](02_ai/results/metrics.json)) แต่ข้อความที่ AI สร้างอาจคล้ายกับข้อความจริงที่อยู่อีกฝั่งของการแบ่งข้อมูล ชุดทดสอบเดิมอาจง่ายเกินไป จึงสร้างชุดทดสอบใหม่จากข้อความจริงเท่านั้นและเทรนใหม่ คะแนนทั้งสองมาจากชุดทดสอบคนละชุด จึงไม่ควรนำมาเทียบกันโดยตรง
@@ -208,14 +225,14 @@ WangchanBERTa จับข้อความหลอกลวงได้ 49 �
 
 | ส่วน | เทคโนโลยี |
 |---|---|
-| โมเดล AI | WangchanBERTa, PyTorch, Hugging Face Transformers — เผยแพร่ที่ [FRAMERIA/cybersense-wangchanberta](https://huggingface.co/FRAMERIA/cybersense-wangchanberta) |
+| โมเดล AI | WangchanBERTa เทรนด้วย PyTorch และ Hugging Face Transformers รันด้วย ONNX Runtime — เผยแพร่ที่ [FRAMERIA/cybersense-wangchanberta](https://huggingface.co/FRAMERIA/cybersense-wangchanberta) |
 | Backend | FastAPI (Python) |
 | Frontend | HTML, CSS, JavaScript |
 | ตรวจลิงก์ | python-whois, ระบบให้คะแนนแบบ rule-based |
 
 ### วิธีรันบนเครื่อง
 
-ดูขั้นตอนในส่วน [Run Locally](#run-locally) — ไม่ต้องเทรนโมเดลเอง ระบบจะดาวน์โหลดโมเดลจาก Hugging Face ให้อัตโนมัติ
+ดูขั้นตอนในส่วน [Run Locally](#run-locally) — ไม่ต้องเทรนโมเดลเอง ระบบจะดาวน์โหลดโมเดล (INT8 ONNX ประมาณ 100 MB) จาก Hugging Face ให้อัตโนมัติ ถ้าต้องการเทรนเอง ให้ติดตั้ง `requirements-train.txt` ก่อน
 
 <!-- TODO: เขียนส่วนนี้เอง แล้วย้ายหัวข้อออกมานอก comment
 ### ทีมและหน้าที่ของฉัน
