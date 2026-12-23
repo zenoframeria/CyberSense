@@ -1,0 +1,12 @@
+# Not needed by the server on Vercel (keeps the bundle small).
+# The server needs: main.py, url_scanner.py, 02_ai/sms_analyzer.py, 02_ai/xai.py, 01_frontend/
+tests/
+02_ai/*.csv
+02_ai/train.py
+02_ai/baseline.py
+02_ai/make_split.py
+02_ai/export_onnx.py
+02_ai/compare_onnx.py
+02_ai/results/
+02_ai/results_v2/
+requirements-train.txt

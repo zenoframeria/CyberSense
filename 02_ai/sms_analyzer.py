@@ -41,9 +41,11 @@ def _model_files():
         return local_model, local_tokenizer
 
     from huggingface_hub import hf_hub_download
+    # On Vercel only /tmp can be written to (Vercel sets VERCEL=1)
+    cache_dir = "/tmp/hf_cache" if os.environ.get("VERCEL") else None
     logging.info("No local model, downloading from %s...", HF_MODEL_REPO)
-    model_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{MODEL_FILE}")
-    tokenizer_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{TOKENIZER_FILE}")
+    model_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{MODEL_FILE}", cache_dir=cache_dir)
+    tokenizer_path = hf_hub_download(HF_MODEL_REPO, f"{HF_ONNX_FOLDER}/{TOKENIZER_FILE}", cache_dir=cache_dir)
     return model_path, tokenizer_path
 
 

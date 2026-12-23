@@ -80,7 +80,8 @@ def analyze_url_endpoint(request: URLRequest):
 def health_check():
     return {"status": "CyberSense API is running!"}
 
-app.mount("/", StaticFiles(directory="01_frontend", html=True), name="static")
+FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "01_frontend")
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="static")
 # ============================================
 # run server
 # ============================================
